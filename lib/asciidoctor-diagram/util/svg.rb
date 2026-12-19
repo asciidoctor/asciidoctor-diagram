@@ -78,7 +78,7 @@ module Asciidoctor
       end
 
       WIDTH_HEIGHT_REGEX = /^\s*(?<value>\d+(?:\.\d+)?)\s*(?<unit>[a-zA-Z]+)?\s*$/
-      VIEWBOX_REGEX = /^\s*(?<min_x>-?\d+(?:\.\d+)?)\s*(?<min_y>-?\d+(?:\.\d+)?)\s*(?<width>\d+(?:\.\d+)?)\s*(?<height>\d+(?:\.\d+)?)\s*$/
+      VIEWBOX_REGEX = /^\s*(?<min_x>-?\d+(?:\.\d+)?)(?:\s*,\s*|\s+)(?<min_y>-?\d+(?:\.\d+)?)(?:\s*,\s*|\s+)(?<width>\d+(?:\.\d+)?)(?:\s*,\s*|\s+)(?<height>\d+(?:\.\d+)?)\s*$/
 
       def self.to_px_factor(unit)
         case unit
