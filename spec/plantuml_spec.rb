@@ -861,4 +861,22 @@ Doc Writer <doc@example.com>
     expect(b.attributes['width']).to_not be_nil
     expect(b.attributes['height']).to_not be_nil
   end
+
+  it 'should reject an attribute value with a line break that would be sent as a request header' do
+    doc = <<-eos
+[plantuml, format="svg"]
+----
+#{PLANTUML_CODE}
+----
+    eos
+
+    expect {
+      load_asciidoc doc, :attributes => {'plantuml-theme' => "plain\r\nX-PlantUML-Config: /nonexistent/config.txt"}
+    }.to raise_error(/line break/)
+
+    # The rejected request must not leave a partial request behind for the next diagram.
+    d = load_asciidoc doc
+    b = d.find { |bl| bl.context == :image }
+    expect(File.exist?(b.attributes['target'])).to be true
+  end
 end
