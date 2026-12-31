@@ -196,6 +196,10 @@ module Asciidoctor
 
           server_url = source.global_attr('server-url')
           if server_url
+            if server_url != source.trusted_global_attr('server-url')
+              logger.warn "The 'server-url' attribute, which selects the server that renders diagrams, is not set through the API or the CLI. " \
+                          "In SERVER safe mode and above, asciidoctor-diagram 4.0 will ignore it and render diagrams with the local tools instead."
+            end
             server_type = source.global_attr('server-type')
             converter = HttpConverter.new(server_url, server_type.to_sym, converter)
           end
