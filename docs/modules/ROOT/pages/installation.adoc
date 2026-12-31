@@ -31,5 +31,7 @@ If, for instance, you installed `diag_tool` in `/home/me/diag_tool/bin` and this
 
 The exact document attributes to use are described in the documentation of each diagram type.
 
-Deprecated: when a document is converted in `SERVER` mode or a stricter safe mode, asciidoctor-diagram 3.x logs a warning if one of these attributes is set in the document header, on a diagram block, or soft set through the API (with a trailing `@`).
-Starting with asciidoctor-diagram 4.0, such values are ignored in those safe modes, and only values set through the API or on the command line are used.
+When a document is converted in `SERVER` mode or a stricter safe mode, these attributes are only used when they are set through the API or on the command line.
+Values set in the document header or on a diagram block are ignored, so that the author of a document cannot choose which program is run.
+Attributes that are soft set through the API (with a trailing `@`), which a document is allowed to override, are ignored as well.
+asciidoctor-diagram 3.x used such values and logged a deprecation warning.
