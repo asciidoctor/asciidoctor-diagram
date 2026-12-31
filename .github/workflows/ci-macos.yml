@@ -1,7 +1,7 @@
 name: macOS unit tests
 on:
   push:
-    branches: ['main']
+    branches: ['main', '*.x']
     tags-ignore: ['**']
   pull_request:
   schedule:
