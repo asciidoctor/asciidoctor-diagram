@@ -1,5 +1,5 @@
 module Asciidoctor
   module Diagram
-    VERSION = "3.2.2.next1"
+    VERSION = "4.0.0.next1"
   end
 end
