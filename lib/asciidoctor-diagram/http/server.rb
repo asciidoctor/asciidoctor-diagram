@@ -10,18 +10,22 @@ require_relative '../util/which'
 module Asciidoctor
   module Diagram
     class Server < Sinatra::Base
+      # The largest diagram source, in bytes, that we accept in a request: as a request body, and after
+      # decompression for GET requests. Without a limit a client could make the server read or inflate
+      # data until it runs out of memory; a few kilobytes of compressed zeros inflate to megabytes.
+      MAX_SOURCE_SIZE = 1024 * 1024
+
       get '/:type/:format/:source' do
         type = params['type']
         accepts = lambda { |t| params['format'].downcase.to_sym == t }
         raw_source = params['source']
         decoded_source = Base64.urlsafe_decode(raw_source)
-        decompressed_source = Zlib::Inflate.inflate(decoded_source)
-        source = decompressed_source
+        source = inflate_source(decoded_source)
         render_diagram(type, accepts, source, {})
       end
 
       post '/' do
-        params = JSON.parse(request.body.read)
+        params = JSON.parse(read_body)
         type = params['diagram_type']
         accepts = lambda { |t| params['output_format'].downcase.to_sym == t }
         source = params['diagram_source']
@@ -32,15 +36,36 @@ module Asciidoctor
         type = params['type'].to_sym
         r = request
         accepts = lambda { |t| r.accept?(to_mime_type(t)) }
-        source = request.body.read
+        source = read_body
         render_diagram(type, accepts, source, {})
       end
 
       post '/:type/:format' do
         type = params['type'].to_sym
         accepts = lambda { |t| params['format'].downcase.to_sym == t }
-        source = request.body.read
+        source = read_body
         render_diagram(type, accepts, source, {})
+      end
+
+      # Reads the request body, or halts with 413 Payload Too Large if it is larger than MAX_SOURCE_SIZE.
+      def read_body
+        body = request.body.read(MAX_SOURCE_SIZE + 1) || ''
+        halt 413, "The request body is larger than #{MAX_SOURCE_SIZE} bytes" if body.bytesize > MAX_SOURCE_SIZE
+        body
+      end
+
+      # Inflates zlib compressed diagram source, or halts with 413 Payload Too Large as soon as the inflated
+      # source is larger than MAX_SOURCE_SIZE.
+      def inflate_source(compressed)
+        inflater = Zlib::Inflate.new
+        source = String.new
+        inflater.inflate(compressed) do |chunk|
+          source << chunk
+          halt 413, "The diagram source is larger than #{MAX_SOURCE_SIZE} bytes after decompression" if source.bytesize > MAX_SOURCE_SIZE
+        end
+        source
+      ensure
+        inflater.close
       end
 
       def to_mime_type(type)
