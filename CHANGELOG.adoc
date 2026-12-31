@@ -1,11 +1,21 @@
 = Asciidoctor-diagram Changelog
 
-== 3.2.2
+== 3.3.0
 
 Enhancements::
 
 * PR #515: Add support for D2 dark theme (@hgibs)
 * Update bundled JSyntrax to 1.39 and remove the Groovy runtime dependency.
+
+Bugfixes::
+
+* Issue #523: Limit the diagram source accepted by the proof-of-concept HTTP server to 1 MiB
+* Issue #525: Reject attribute values containing line breaks that would be sent as request headers to the Java diagram server
+
+Deprecations::
+
+* Issue #521: In `SERVER` safe mode and above, log a warning when a tool path attribute (such as `graphvizdot`) is used that was not set through the API or the CLI. Version 4.0 will ignore such values in those safe modes.
+* Issue #522: In `SERVER` safe mode and above, log a warning when the `server-url` or `diagram-server-url` attribute is used but was not set through the API or the CLI. Version 4.0 will ignore such values in those safe modes.
 
 == 3.2.1
 
