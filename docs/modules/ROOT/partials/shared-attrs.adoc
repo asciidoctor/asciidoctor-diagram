@@ -4,6 +4,8 @@
 |svg-type      |unspecified     |One of `static`, `inline` or `interactive`.
 This determines the style of SVG embedding that's used in certain backends.
 The xref:asciidoc:macros:image-svg.adoc[asciidoc spec] describes this in more detail.
+In `SAFE` mode and stricter safe modes, scripts, event handler attributes and `javascript:` links are removed from SVG output, except for `interactive` SVG below `SECURE` mode (in `SECURE` mode Asciidoctor does not embed SVG as interactive).
+So SVG that relies on scripts works in `UNSAFE` mode, and with `svg-type=interactive` in `SAFE` and `SERVER` mode.
 |server-url    |unspecified    |External service to render diagram.
 Usage removes the need to depend on external tools to be installed locally.
 Deprecated: in `SERVER` mode and stricter safe modes, a warning is logged when this attribute is not set through the API or on the command line; asciidoctor-diagram 4.0 ignores such values in those modes.
