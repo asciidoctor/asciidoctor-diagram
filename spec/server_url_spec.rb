@@ -30,17 +30,8 @@ describe 'Diagram server URL attributes' do
     end
   end
 
-  # Converts the document and returns the warnings that were logged.
   def render(doc, options)
-    memory_logger = ::Asciidoctor::MemoryLogger.new
-    previous_logger = ::Asciidoctor::LoggerManager.logger
-    ::Asciidoctor::LoggerManager.logger = memory_logger
-    begin
-      ::Asciidoctor.load(StringIO.new(doc), {:attributes => {'diagram-on-error' => 'abort'}}.merge(options))
-    ensure
-      ::Asciidoctor::LoggerManager.logger = previous_logger
-    end
-    memory_logger.messages.select { |m| m[:severity] == :WARN }.map { |m| m[:message] }
+    ::Asciidoctor.load(StringIO.new(doc), {:attributes => {'diagram-on-error' => 'abort'}}.merge(options))
   end
 
   def diagram_block(doc)
@@ -54,36 +45,33 @@ digraph { a -> b }
     eos
   end
 
-  it 'should use a server URL from the document header in SAFE mode without a warning' do
-    warnings = render diagram_block(":diagram-server-url: #{@server_url}\n:diagram-server-type: kroki_io"), :safe => :safe
+  it 'should use a server URL from the document header in SAFE mode' do
+    render diagram_block(":diagram-server-url: #{@server_url}\n:diagram-server-type: kroki_io"), :safe => :safe
 
     expect(@requests.size).to eq 1
-    expect(warnings).to be_empty
   end
 
-  it 'should use a server URL from the document header in SERVER mode with a deprecation warning' do
-    warnings = render diagram_block(":diagram-server-url: #{@server_url}\n:diagram-server-type: kroki_io"), :safe => :server
+  it 'should ignore a server URL from the document header in SERVER mode' do
+    render diagram_block(":diagram-server-url: #{@server_url}\n:diagram-server-type: kroki_io"), :safe => :server
 
-    expect(@requests.size).to eq 1
-    expect(warnings).to include(a_string_including("'server-url'", 'asciidoctor-diagram 4.0 will ignore it'))
+    expect(@requests.size).to eq 0
+    expect(Dir.glob('**/*.svg')).not_to be_empty
   end
 
-  it 'should use a server URL from block attributes in SERVER mode with a deprecation warning' do
-    warnings = render <<-eos, :safe => :server
+  it 'should ignore a server URL from block attributes in SERVER mode' do
+    render <<-eos, :safe => :server
 [graphviz, format=svg, server-url="#{@server_url}", server-type=kroki_io]
 ----
 digraph { a -> b }
 ----
     eos
 
-    expect(@requests.size).to eq 1
-    expect(warnings).to include(a_string_including("'server-url'", 'asciidoctor-diagram 4.0 will ignore it'))
+    expect(@requests.size).to eq 0
   end
 
-  it 'should use a server URL set through the API in SERVER mode without a warning' do
-    warnings = render diagram_block(':diagram-server-type: kroki_io'), :safe => :server, :attributes => {'diagram-on-error' => 'abort', 'diagram-server-url' => @server_url}
+  it 'should use a server URL set through the API in SERVER mode' do
+    render diagram_block(':diagram-server-type: kroki_io'), :safe => :server, :attributes => {'diagram-on-error' => 'abort', 'diagram-server-url' => @server_url}
 
     expect(@requests.size).to eq 1
-    expect(warnings).to be_empty
   end
 end
