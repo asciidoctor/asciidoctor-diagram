@@ -34,6 +34,11 @@ module Asciidoctor
         attr(name) || attr(name, default_value, 'diagram')
       end
 
+      # Like global_attr, but only returns values that trusted_attr returns.
+      def trusted_global_attr(name)
+        trusted_attr(name) || trusted_attr(name, 'diagram')
+      end
+
       def opt(opt)
         attr("#{opt}-option")
       end
