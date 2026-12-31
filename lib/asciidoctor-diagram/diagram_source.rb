@@ -55,6 +55,24 @@ module Asciidoctor
         raise NotImplementedError.new
       end
 
+      # Get the value for the specified attribute, like attr, for an attribute that selects something
+      # outside the document, such as an executable to run. Below SERVER mode this is the same as attr.
+      # In SERVER mode and above only values that the document cannot change are returned: attributes set
+      # through the API or the CLI. Values from the document header and block attributes are not returned, in
+      # line with SERVER mode not letting a document set attributes that affect its conversion.
+      #
+      # asciidoctor-diagram 3.x still uses values that this method does not return, and logs a deprecation
+      # warning when it does. The default implementation returns the same value as attr, so implementations
+      # that don't override it never log that warning. In 4.0 this method is abstract.
+      #
+      # @param name [String] the name of the attribute to lookup
+      # @inherit [Boolean, String] as for attr
+      #
+      # @return the value of the attribute or nil if it is not set or not trusted
+      def trusted_attr(name, inherit = diagram_type)
+        attr(name, nil, inherit)
+      end
+
       # @return [String] the base directory against which relative paths in this diagram should be resolved
       # @abstract
       def base_dir
@@ -99,29 +117,31 @@ module Asciidoctor
           cmd_path = config[cmd_var]
         else
           logger.debug "Finding '#{cmd}' in attributes"
-          cmd_path = attr_names.map { |attr_name|
-                                 attr = attr(attr_name, nil, true)
-                                 if logger.debug? && attr
-                                   logger.debug "Found value '#{attr}' in attribute '#{attr_name}'" if attr
-                                 end
-                                 attr
-                               }
-                               .reject { |attr| attr.nil? }
-                               .map { |attr|
-                                 expanded = File.expand_path(attr)
-                                 if logger.debug? && attr != expanded
-                                   logger.debug "Expanded '#{attr}' to '#{expanded}'"
-                                 end
-                                 expanded
-                               }
-                               .select { |path|
-                                 executable = File.executable?(path)
-                                 if logger.debug?
-                                   logger.debug "Is '#{path}' executable? #{executable}"
-                                 end
-                                 executable
-                               }
-                               .first
+          cmd_path = nil
+          attr_names.each do |attr_name|
+            attr = attr(attr_name, nil, true)
+            next if attr.nil?
+            logger.debug "Found value '#{attr}' in attribute '#{attr_name}'" if logger.debug?
+
+            expanded = File.expand_path(attr)
+            if logger.debug? && attr != expanded
+              logger.debug "Expanded '#{attr}' to '#{expanded}'"
+            end
+
+            executable = File.executable?(expanded)
+            if logger.debug?
+              logger.debug "Is '#{expanded}' executable? #{executable}"
+            end
+            next unless executable
+
+            if attr != trusted_attr(attr_name, true)
+              logger.warn "The '#{attr_name}' attribute, which selects the '#{cmd}' executable, is not set through the API or the CLI. " \
+                          "In SERVER safe mode and above, asciidoctor-diagram 4.0 will ignore it and look for the executable on the PATH instead."
+            end
+
+            cmd_path = expanded
+            break
+          end
 
           unless cmd_path
             logger.debug "Finding '#{cmd}' in environment"
@@ -216,6 +236,28 @@ module Asciidoctor
         end
 
         value || default_value
+      end
+
+      def trusted_attr(name, inherit = diagram_type)
+        # A nested document (such as an AsciiDoc table cell) treats every attribute of its parent document as
+        # set through the API, so ask the root document which attributes were really set that way.
+        document = @parent_block.document
+        document = document.parent_document while document.parent_document
+
+        if document.safe < ::Asciidoctor::SafeMode::SERVER
+          return attr(name, nil, inherit)
+        end
+
+        document_attr_name = case inherit
+                             when String, Symbol
+                               "#{inherit}-#{name}"
+                             when true
+                               name
+                             else
+                               return nil
+                             end
+
+        document.attribute_locked?(document_attr_name) ? document.attributes[document_attr_name] : nil
       end
 
       def should_process?(image_file, image_metadata)
