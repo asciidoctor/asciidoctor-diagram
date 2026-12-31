@@ -6,7 +6,8 @@ This determines the style of SVG embedding that's used in certain backends.
 The xref:asciidoc:macros:image-svg.adoc[asciidoc spec] describes this in more detail.
 |server-url    |unspecified    |External service to render diagram.
 Usage removes the need to depend on external tools to be installed locally.
-Deprecated: in `SERVER` mode and stricter safe modes, a warning is logged when this attribute is not set through the API or on the command line; asciidoctor-diagram 4.0 ignores such values in those modes.
+In `SERVER` mode and stricter safe modes this attribute is only used when it is set through the API or on the command line.
+asciidoctor-diagram 3.x used such values and logged a deprecation warning.
 |server-type   |unspecified    |One of `plantuml` or `kroki_io`
 |max-get-size  |1024           |The maximum size of the URI path for HTTP GET requests.
 If the maximum size is exceeded, POST requests are used instead

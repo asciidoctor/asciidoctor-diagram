@@ -194,12 +194,10 @@ module Asciidoctor
         if regenerate_image
           params = IMAGE_PARAMS[format]
 
-          server_url = source.global_attr('server-url')
+          # The server receives the diagram source and its response becomes the image, so in SERVER mode and
+          # above only the API or the CLI may choose it.
+          server_url = source.trusted_global_attr('server-url')
           if server_url
-            if server_url != source.trusted_global_attr('server-url')
-              logger.warn "The 'server-url' attribute, which selects the server that renders diagrams, is not set through the API or the CLI. " \
-                          "In SERVER safe mode and above, asciidoctor-diagram 4.0 will ignore it and render diagrams with the local tools instead."
-            end
             server_type = source.global_attr('server-type')
             converter = HttpConverter.new(server_url, server_type.to_sym, converter)
           end
