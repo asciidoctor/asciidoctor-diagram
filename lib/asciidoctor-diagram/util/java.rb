@@ -11,11 +11,22 @@ module Asciidoctor
       CRLF = "\r\n".encode(Encoding::US_ASCII)
 
       def self.format_request(req, io)
+        headers = req[:headers]
+
+        # A CR or LF would end a header early and let the rest of the value add headers or requests of its own.
+        # Check every header before writing anything, so a rejected request leaves no partial request in io.
+        if headers
+          headers.each_pair do |key, value|
+            if value.to_s.match?(/[\r\n]/)
+              raise ArgumentError, "Could not send a request to the Java diagram server: the value of the #{key} header contains a line break (#{value.inspect}); remove the line break from the attribute that sets it"
+            end
+          end
+        end
+
         io.set_encoding Encoding::US_ASCII
         io.write "POST #{req[:url]} HTTP/1.1"
         io.write CRLF
 
-        headers = req[:headers]
         if headers
           headers.each_pair do |key, value|
             io.write "#{key}: #{value}"
