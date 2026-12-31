@@ -66,16 +66,13 @@ module Asciidoctor
       # through the API or the CLI. Values from the document header and block attributes are not returned, in
       # line with SERVER mode not letting a document set attributes that affect its conversion.
       #
-      # asciidoctor-diagram 3.x still uses values that this method does not return, and logs a deprecation
-      # warning when it does. The default implementation returns the same value as attr, so implementations
-      # that don't override it never log that warning. In 4.0 this method is abstract.
-      #
       # @param name [String] the name of the attribute to lookup
       # @inherit [Boolean, String] as for attr
       #
       # @return the value of the attribute or nil if it is not set or not trusted
+      # @abstract
       def trusted_attr(name, inherit = diagram_type)
-        attr(name, nil, inherit)
+        raise NotImplementedError.new
       end
 
       # @return [String] the base directory against which relative paths in this diagram should be resolved
@@ -124,7 +121,7 @@ module Asciidoctor
           logger.debug "Finding '#{cmd}' in attributes"
           cmd_path = nil
           attr_names.each do |attr_name|
-            attr = attr(attr_name, nil, true)
+            attr = trusted_attr(attr_name, true)
             next if attr.nil?
             logger.debug "Found value '#{attr}' in attribute '#{attr_name}'" if logger.debug?
 
@@ -138,11 +135,6 @@ module Asciidoctor
               logger.debug "Is '#{expanded}' executable? #{executable}"
             end
             next unless executable
-
-            if attr != trusted_attr(attr_name, true)
-              logger.warn "The '#{attr_name}' attribute, which selects the '#{cmd}' executable, is not set through the API or the CLI. " \
-                          "In SERVER safe mode and above, asciidoctor-diagram 4.0 will ignore it and look for the executable on the PATH instead."
-            end
 
             cmd_path = expanded
             break
@@ -166,7 +158,7 @@ module Asciidoctor
         end
 
         if cmd_path.nil? && options.fetch(:raise_on_error, true)
-          raise "Could not find the #{cmd_names.map { |c| "'#{c}'" }.join(', ')} executable in PATH; add it to the PATH or specify its location using the '#{attr_names[0]}' document attribute"
+          raise "Could not find the #{cmd_names.map { |c| "'#{c}'" }.join(', ')} executable in PATH; add it to the PATH or specify its location using the '#{attr_names[0]}' attribute (in SERVER mode and above it must be set through the API or the CLI)"
         end
 
         cmd_path

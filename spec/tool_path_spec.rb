@@ -14,17 +14,8 @@ describe 'Tool path attributes', :broken_on_windows do
     File.exist?('recording-dot-ran')
   end
 
-  # Converts the document and returns the warnings that were logged.
   def render(doc, options)
-    memory_logger = ::Asciidoctor::MemoryLogger.new
-    previous_logger = ::Asciidoctor::LoggerManager.logger
-    ::Asciidoctor::LoggerManager.logger = memory_logger
-    begin
-      ::Asciidoctor.load(StringIO.new(doc), {:attributes => {'diagram-on-error' => 'abort'}}.merge(options))
-    ensure
-      ::Asciidoctor::LoggerManager.logger = previous_logger
-    end
-    memory_logger.messages.select { |m| m[:severity] == :WARN }.map { |m| m[:message] }
+    ::Asciidoctor.load(StringIO.new(doc), {:attributes => {'diagram-on-error' => 'abort'}}.merge(options))
   end
 
   def diagram_block(doc)
@@ -38,42 +29,40 @@ digraph { a -> b }
     eos
   end
 
-  it 'should use a tool path from the document header in SAFE mode without a warning' do
+  it 'should use a tool path from the document header in SAFE mode' do
     dot = create_recording_dot
 
-    warnings = render diagram_block(":graphvizdot: #{dot}"), :safe => :safe
+    render diagram_block(":graphvizdot: #{dot}"), :safe => :safe
 
     expect(recording_dot_ran?).to be true
-    expect(warnings).to be_empty
   end
 
-  it 'should use a tool path from the document header in SERVER mode with a deprecation warning' do
+  it 'should ignore a tool path from the document header in SERVER mode' do
     dot = create_recording_dot
 
-    warnings = render diagram_block(":graphvizdot: #{dot}"), :safe => :server
+    render diagram_block(":graphvizdot: #{dot}"), :safe => :server
 
-    expect(recording_dot_ran?).to be true
-    expect(warnings).to include(a_string_including("'graphvizdot'", 'asciidoctor-diagram 4.0 will ignore it'))
+    expect(recording_dot_ran?).to be false
+    expect(Dir.glob('**/*.svg')).not_to be_empty
   end
 
-  it 'should use a tool path from block attributes in SERVER mode with a deprecation warning' do
+  it 'should ignore a tool path from block attributes in SERVER mode' do
     dot = create_recording_dot
 
-    warnings = render <<-eos, :safe => :server
+    render <<-eos, :safe => :server
 [graphviz, format=svg, graphvizdot="#{dot}"]
 ----
 digraph { a -> b }
 ----
     eos
 
-    expect(recording_dot_ran?).to be true
-    expect(warnings).to include(a_string_including("'graphvizdot'", 'asciidoctor-diagram 4.0 will ignore it'))
+    expect(recording_dot_ran?).to be false
   end
 
-  it 'should use a tool path from the document header in a nested document in SERVER mode with a deprecation warning' do
+  it 'should ignore a tool path from the document header in a nested document in SERVER mode' do
     dot = create_recording_dot
 
-    warnings = render <<-eos, :safe => :server
+    render <<-eos, :safe => :server
 :graphvizdot: #{dot}
 
 |===
@@ -85,16 +74,14 @@ digraph { a -> b }
 |===
     eos
 
-    expect(recording_dot_ran?).to be true
-    expect(warnings).to include(a_string_including("'graphvizdot'", 'asciidoctor-diagram 4.0 will ignore it'))
+    expect(recording_dot_ran?).to be false
   end
 
-  it 'should use a tool path set through the API in SERVER mode without a warning' do
+  it 'should use a tool path set through the API in SERVER mode' do
     dot = create_recording_dot
 
-    warnings = render diagram_block(''), :safe => :server, :attributes => {'diagram-on-error' => 'abort', 'graphvizdot' => dot}
+    render diagram_block(''), :safe => :server, :attributes => {'diagram-on-error' => 'abort', 'graphvizdot' => dot}
 
     expect(recording_dot_ran?).to be true
-    expect(warnings).to be_empty
   end
 end
