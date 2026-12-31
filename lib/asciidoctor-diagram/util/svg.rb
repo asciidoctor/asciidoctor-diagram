@@ -50,7 +50,43 @@ module Asciidoctor
         [patched_svg, width, height]
       end
 
+      # Removes what can run scripts when the SVG is shown in a browser: script, iframe, embed and object
+      # elements, event handler attributes such as onload, and attributes with a javascript: URL, for
+      # instance in the href of a link or in the values of an animate element that changes an href.
+      #
+      # @param data [String] the SVG document
+      # @return [String] the SVG document without scripts
+      def self.remove_scripts(data)
+        svg = REXML::Document.new(data)
+        remove_scripts_from_element(svg.root)
+
+        result = ""
+        svg.write(:output => result, :transitive => true)
+        result
+      end
+
       private
+
+      SCRIPT_ELEMENTS = ['script', 'iframe', 'embed', 'object'].freeze
+
+      def self.remove_scripts_from_element(element)
+        element.elements.to_a.each do |child|
+          if SCRIPT_ELEMENTS.include?(child.name.downcase)
+            element.delete_element(child)
+          else
+            remove_scripts_from_element(child)
+          end
+        end
+
+        attributes = []
+        element.attributes.each_attribute { |attribute| attributes << attribute }
+        attributes.each do |attribute|
+          # Browsers remove tabs and newlines anywhere in a URL, so 'java&#9;script:' runs as well.
+          if attribute.name.downcase.start_with?('on') || attribute.value.gsub(/[[:space:][:cntrl:]]/, '').downcase.include?('javascript:')
+            element.attributes.delete(attribute)
+          end
+        end
+      end
 
       def self.remove_comments(parent)
         comments = []

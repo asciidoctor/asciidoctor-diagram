@@ -189,7 +189,27 @@ module Asciidoctor
         image_attributes = source.attributes
         options = converter.collect_options(source)
 
-        regenerate_image = !File.exist?(cached_image_file) || source.should_process?(cached_image_file, metadata) || options != metadata[:options]
+        if format == :svg
+          if image_attributes['inline-option']
+            svg_type = 'inline'
+          elsif image_attributes['interactive-option']
+            svg_type = 'interactive'
+          else
+            svg_type = source.global_attr('svg-type')
+          end
+        end
+
+        # In SAFE mode and above, the author of a document is not trusted to run scripts in the browser of its
+        # readers, and neither is the tool or server that renders a diagram. We remove scripts from an SVG
+        # - in SECURE mode and above, where Asciidoctor's HTML5 converter shows every SVG as a plain image, or
+        # - in SAFE mode and above, unless the SVG is embedded as interactive.
+        safe_mode = parent.document.safe
+        remove_svg_scripts = format == :svg && (
+          safe_mode >= ::Asciidoctor::SafeMode::SECURE ||
+          (safe_mode >= ::Asciidoctor::SafeMode::SAFE && svg_type != 'interactive')
+        )
+
+        regenerate_image = !File.exist?(cached_image_file) || source.should_process?(cached_image_file, metadata) || options != metadata[:options] || metadata.fetch(:svg_scripts_removed, false) != remove_svg_scripts
 
         if regenerate_image
           params = IMAGE_PARAMS[format]
@@ -212,9 +232,11 @@ module Asciidoctor
             extra = {}
           end
           image.force_encoding(params[:encoding])
+          image = SVG.remove_scripts(image) if remove_svg_scripts
 
           metadata = source.create_image_metadata
           metadata[:options] = options
+          metadata[:svg_scripts_removed] = remove_svg_scripts
 
           allow_image_optimisation = !source.global_opt('nooptimise')
           image, metadata[:width], metadata[:height] = params[:decoder].post_process_image(image, allow_image_optimisation)
@@ -292,14 +314,6 @@ module Asciidoctor
         use_absolute_path = source.attr('data-uri', nil, true)
 
         if format == :svg
-          if node.option? 'inline'
-            svg_type = 'inline'
-          elsif node.option? 'interactive'
-            svg_type = 'interactive'
-          else
-            svg_type = source.global_attr('svg-type')
-          end
-
           case svg_type
             when nil, 'static'
               # Nothing to do
